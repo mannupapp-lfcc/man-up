@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Flash, PageTitle, ROLE_LABEL, Submit, daysAgo, inputClass } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
-import { setGroup } from "../groups/actions";
-import { changeRole, setOverseer } from "./actions";
+import { saveMember, setOverseer } from "./actions";
 
 export default async function PeoplePage({ searchParams }: PageProps<"/people">) {
   const { error, notice, show, q } = await searchParams;
@@ -54,10 +53,10 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-neutral-500">
-            <tr><th className="py-2 pr-4">Name</th><th className="pr-4">Contact</th><th className="pr-4">Group</th><th className="pr-4">Role</th></tr>
+            <tr><th className="py-2 pr-4">Name</th><th className="pr-4">Contact</th><th className="pr-4">Group</th><th className="pr-4">Role</th><th><span className="sr-only">Save</span></th></tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={4}>No members match this view. Try another search or choose Everyone.</td></tr> : null}
+            {rows.length === 0 ? <tr><td colSpan={5}>No members match this view. Try another search or choose Everyone.</td></tr> : null}
             {rows.map((p) => (
               <tr key={p.profile_id} className="border-t border-neutral-200 align-top dark:border-neutral-800">
                 <td className="py-2 pr-4">
@@ -71,37 +70,25 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
                   <div className="text-neutral-500">{p.profiles?.phone}</div>
                 </td>
                 <td className="py-2 pr-4">
-                  <form action={setGroup} className="flex gap-2">
-                    <input type="hidden" name="profile_id" value={p.profile_id} />
-                    <input type="hidden" name="current_group_id" value={p.group?.id ?? ""} />
-                    <input type="hidden" name="name" value={p.profiles?.full_name ?? "He"} />
-                    <input type="hidden" name="back" value={back} />
-                    <label htmlFor={`group-${p.profile_id}`} className="sr-only">Group for {p.profiles?.full_name}</label>
-                    <select id={`group-${p.profile_id}`} name="group_id" defaultValue={p.group?.id ?? ""} className={inputClass}>
-                      <option value="">{p.group ? "Remove from group" : "Not in a group"}</option>
-                      {p.group && !groupOptions.some((g) => g.id === p.group?.id) ? (
-                        <option value={p.group.id}>{p.group.name} (archived)</option>
-                      ) : null}
-                      {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                    </select>
-                    <Submit variant="secondary">{p.group ? "Save" : "Place"}</Submit>
-                  </form>
-                  {p.group ? (
-                    <Link href={`/groups/${p.group.id}`} className="mt-1 inline-block text-xs text-navy hover:underline dark:text-gold">Open {p.group.name}</Link>
-                  ) : null}
+                  <label htmlFor={`group-${p.profile_id}`} className="sr-only">Group for {p.profiles?.full_name}</label>
+                  <select id={`group-${p.profile_id}`} form={`row-${p.profile_id}`} name="group_id" defaultValue={p.group?.id ?? ""} className={`${inputClass} w-full min-w-40`}>
+                    <option value="">Not in a group</option>
+                    {p.group && !groupOptions.some((g) => g.id === p.group?.id) ? (
+                      <option value={p.group.id}>{p.group.name} (archived)</option>
+                    ) : null}
+                    {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
                 </td>
                 <td className="py-2 pr-4">
                   {p.profile_id === userId ? (
-                    ROLE_LABEL[p.role]
+                    <div className="py-2">{ROLE_LABEL[p.role]}</div>
                   ) : (
-                    <form action={changeRole} className="flex gap-2">
-                      <input type="hidden" name="profile_id" value={p.profile_id} />
-                      <input type="hidden" name="back" value={back} />
-                      <select name="role" defaultValue={p.role} className={inputClass}>
+                    <>
+                      <label htmlFor={`role-${p.profile_id}`} className="sr-only">Role for {p.profiles?.full_name}</label>
+                      <select id={`role-${p.profile_id}`} form={`row-${p.profile_id}`} name="role" defaultValue={p.role} className={`${inputClass} w-full min-w-32`}>
                         {Object.entries(ROLE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
-                      <Submit variant="secondary">Save</Submit>
-                    </form>
+                    </>
                   )}
                   {p.role === "admin" ? (
                     <form action={setOverseer} className="mt-2 flex items-center gap-2">
@@ -116,6 +103,16 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
                       )}
                     </form>
                   ) : null}
+                </td>
+                <td className="py-2">
+                  <form id={`row-${p.profile_id}`} action={saveMember}>
+                    <input type="hidden" name="profile_id" value={p.profile_id} />
+                    <input type="hidden" name="name" value={p.profiles?.full_name ?? "He"} />
+                    <input type="hidden" name="current_group_id" value={p.group?.id ?? ""} />
+                    <input type="hidden" name="current_role" value={p.role} />
+                    <input type="hidden" name="back" value={back} />
+                    <Submit variant="secondary">Save</Submit>
+                  </form>
                 </td>
               </tr>
             ))}
