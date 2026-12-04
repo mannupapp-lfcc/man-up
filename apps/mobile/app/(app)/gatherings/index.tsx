@@ -15,7 +15,8 @@ export default function GatheringsList() {
     );
 
   const next = nextGathering(state.upcoming);
-  const later = state.upcoming.filter((g) => g !== next);
+  // The next gathering on its own, then the 5 after it (Recent is capped at 5 too).
+  const later = state.upcoming.filter((g) => g !== next).slice(0, 5);
 
   return (
     <Screen>
