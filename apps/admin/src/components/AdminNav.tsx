@@ -15,7 +15,8 @@ const groups = [
     { href: "/reports", label: "Reports", icon: "M5 21V3 M5 3c5-4 9 4 15 0v11c-6 4-10-4-15 0" },
     { href: "/content", label: "Content", icon: "M4 3h12l4 4v14H4z M15 3v5h5 M8 12h8 M8 16h6" },
     { href: "/pco", label: "Planning Center", icon: "M3 7h17l-4-4 M21 17H4l4 4" },
-    { href: "/scoring", label: "Scoring settings", icon: "M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6" },
+    // Hidden for now (Kevin, 2026-12-04); the page still exists at /scoring.
+    // { href: "/scoring", label: "Scoring settings", icon: "M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6" },
   ] },
 ];
 

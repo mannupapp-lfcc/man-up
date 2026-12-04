@@ -21,16 +21,32 @@ async function listCheckInEvents() {
 }
 
 // Registrations sign-ups and categories, listed live (GET only) for the serve picker.
-async function listRegistrations() {
+// Only active sign-ups are offered: open for registration and listed on Church
+// Center (PCO's open/closed and listed flags; link-only sign-ups are left out), and
+// only categories holding at least one. Anything already chosen stays listed so it can be unticked.
+async function listRegistrations(keepSignups: Set<string>, keepCategories: Set<string>) {
   try {
     const [signups, categories] = await Promise.all([
-      pcoGetAll("/registrations/v2/signups?per_page=100&filter=unarchived"),
+      pcoGetAll("/registrations/v2/signups?per_page=100&filter=unarchived&include=categories"),
       pcoGetAll("/registrations/v2/categories?per_page=100"),
     ]);
+    const isOpen = (a: Record<string, unknown>) => a.open === true && a.closed !== true && a.listed === true;
+    const open = signups.data.filter((s) => isOpen(s.attributes));
+    const liveCategories = new Set(
+      open.flatMap((s) => {
+        const cats = s.relationships?.categories?.data;
+        return Array.isArray(cats) ? cats.map((c) => c.id) : [];
+      }),
+    );
     return {
-      signups: signups.data.map((s) => ({ id: s.id, name: String(s.attributes.name ?? "").trim(), when: (s.attributes.event_time_summary as string | null) ?? "" }))
+      signups: signups.data
+        .filter((s) => isOpen(s.attributes) || keepSignups.has(s.id))
+        .map((s) => ({ id: s.id, name: String(s.attributes.name ?? "").trim(), when: (s.attributes.event_time_summary as string | null) ?? "", closed: !isOpen(s.attributes) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-      categories: categories.data.map((c) => ({ id: c.id, name: String(c.attributes.name ?? "").trim() })).sort((a, b) => a.name.localeCompare(b.name)),
+      categories: categories.data
+        .filter((c) => liveCategories.has(c.id) || keepCategories.has(c.id))
+        .map((c) => ({ id: c.id, name: String(c.attributes.name ?? "").trim(), closed: !liveCategories.has(c.id) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     };
   } catch {
     return null;
@@ -51,8 +67,6 @@ export default async function PcoPage({ searchParams }: PageProps<"/pco">) {
       .eq("ministry_id", ministryId).is("left_at", null),
     listCheckInEvents(),
   ]);
-  const registrations = await listRegistrations();
-
   const groupId = config?.find((c) => c.key === "pco_group_id")?.value;
   const chosenRaw = config?.find((c) => c.key === "pco_checkin_event_ids")?.value;
   const chosen = new Set(Array.isArray(chosenRaw) ? chosenRaw.map(String) : []);
@@ -62,6 +76,7 @@ export default async function PcoPage({ searchParams }: PageProps<"/pco">) {
   };
   const serveCategories = idSet("pco_serve_category_ids");
   const serveSignups = idSet("pco_serve_signup_ids");
+  const registrations = await listRegistrations(serveSignups, serveCategories);
 
   const matchedIds = new Set((people ?? []).map((p) => p.profiles?.pco_person_id).filter(Boolean));
   const unmatchedRoster = (roster ?? []).filter((r) => !matchedIds.has(r.pco_person_id));
@@ -129,7 +144,7 @@ export default async function PcoPage({ searchParams }: PageProps<"/pco">) {
       <Section title="Serve & Events">
         <p className="mb-3 text-sm text-neutral-500">
           Choose which Planning Center Registrations sign-ups appear under Serve &amp; Events in the app: whole categories, or single
-          sign-ups. Men still sign up on Church Center.
+          sign-ups. Only open sign-ups shown on Church Center are listed. Men still sign up on Church Center.
         </p>
         {registrations === null ? (
           <p className="text-sm text-red-700 dark:text-red-300">Could not reach Planning Center Registrations.</p>
@@ -142,7 +157,7 @@ export default async function PcoPage({ searchParams }: PageProps<"/pco">) {
                   {registrations.categories.map((c) => (
                     <label key={c.id} className="flex items-center gap-2 py-1 text-sm">
                       <input type="checkbox" name="category_id" value={c.id} defaultChecked={serveCategories.has(c.id)} className="accent-gold" />
-                      {c.name}
+                      {c.name}{c.closed ? <span className="text-neutral-500"> (nothing open)</span> : null}
                     </label>
                   ))}
                 </div>
@@ -153,7 +168,7 @@ export default async function PcoPage({ searchParams }: PageProps<"/pco">) {
                   {registrations.signups.map((s) => (
                     <label key={s.id} className="flex items-center gap-2 py-1 text-sm">
                       <input type="checkbox" name="signup_id" value={s.id} defaultChecked={serveSignups.has(s.id)} className="accent-gold" />
-                      {s.name}{s.when ? <span className="text-neutral-500">, {s.when}</span> : null}
+                      {s.name}{s.when ? <span className="text-neutral-500">, {s.when}</span> : null}{s.closed ? <span className="text-neutral-500"> (closed or not on Church Center)</span> : null}
                     </label>
                   ))}
                 </div>

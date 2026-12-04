@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Flash, PageTitle, Section, Submit } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
 import { endSeasonFlag, runScoringNow } from "./actions";
@@ -106,7 +105,6 @@ export default async function HealthPage({ searchParams }: PageProps<"/health">)
           ))}
         </ul>
       </Section>
-      <p className="text-sm"><Link href="/scoring" className="text-navy hover:underline dark:text-gold">Tune scoring weights</Link></p>
     </>
   );
 }
