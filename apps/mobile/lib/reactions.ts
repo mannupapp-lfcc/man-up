@@ -14,7 +14,7 @@ export const REACTIONS: { kind: ReactionKind; emoji: string; label: string }[] =
   { kind: "laugh", emoji: "😂", label: "Laughing" },
 ];
 
-type Scope =
+export type ReactionScope =
   | { table: "group_message_reactions"; column: "group_id"; value: string | null }
   | { table: "ministry_message_reactions"; column: "ministry_id"; value: string | null };
 
@@ -23,7 +23,7 @@ const COLUMNS = "id, message_id, profile_id, reaction";
 // Reactions on the messages on screen. RLS decides who can read and add them (same
 // readers as the chat, minus men he blocked); Realtime applies the same policy. A
 // DELETE event carries only the id, so rows are kept by id.
-export function useReactions(scope: Scope, messageIds: string[], me: string | null) {
+export function useReactions(scope: ReactionScope, messageIds: string[], me: string | null) {
   const [rows, setRows] = useState<Map<string, Reaction>>(new Map());
   const { table, column, value } = scope;
   const idsKey = messageIds.join(",");
