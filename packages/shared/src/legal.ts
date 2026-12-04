@@ -56,7 +56,7 @@ export const COMMUNITY_GUIDELINES: LegalDoc = {
 
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
-  updated: "November 21, 2026",
+  updated: "December 4, 2026",
   intro:
     "Man Up is the discipleship app of the Man Up Men's Ministry at Love First Christian Center. This policy explains what the app collects, who can see it, and how to delete it.",
   sections: [
@@ -64,7 +64,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       heading: "What we collect",
       paragraphs: [
         "Your account: your name, email address, password (stored encrypted by our sign-in provider), and phone number if you choose to add one.",
-        "What you post: group and ministry chat messages, prayer requests and responses, weekly check-ins, and lesson reflections.",
+        "What you post: group, ministry, and leaders chat messages and the photos you share in them, prayer requests and responses, weekly check-ins, and lesson reflections. A photo is resized and saved without its location or other camera details.",
         "Your activity: group meeting attendance marked by your leader, lessons completed, serving, and contact logs your group leader records (the date and whether it was a call, text, or visit; never what was said).",
         "From Planning Center, the church's membership system: the Man Up roster and Saturday gathering check-ins. The app only reads this. It never writes to Planning Center, and your records are linked only after a ministry admin confirms the match.",
         "Your phone: a notification token so we can send you notifications, and crash reports that help us fix bugs. Crash reports do not include your messages or prayer requests.",
@@ -81,9 +81,10 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       heading: "Who can see what",
       paragraphs: [
-        "Group chat, group prayer requests, and weekly check-ins: the men currently in your group, including your leader, and the ministry's overseers.",
-        "Overseers are the one or two pastors over the whole ministry. They can read every group's chat, group prayer requests and responses, weekly check-ins with notes, and the contact log your leader keeps (the date and how, never what was said). They read only; they do not post in your group. The app names them under Settings, What your leader sees.",
-        "Ministry chat and prayer requests you share with the whole ministry: every man in the ministry.",
+        "Group chat (including photos), group prayer requests, and weekly check-ins: the men currently in your group, including your leader, and the ministry's overseers.",
+        "Overseers are the one or two pastors over the whole ministry. They can read every group's chat and photos, group prayer requests and responses, weekly check-ins with notes, and the contact log your leader keeps (the date and how, never what was said). They read only; they do not post in your group. The app names them under Settings, What your leader sees.",
+        "Ministry chat (including photos) and prayer requests you share with the whole ministry: every man in the ministry.",
+        "Leaders chat (including photos): the ministry's current leaders, co-leaders, and admins.",
         "Lesson reflections: only you. Overseers do not see them, and an anonymous prayer request stays anonymous to them too.",
         "Other ministry admins can see a group message or prayer post only when someone reports it, and then only that one item.",
         "The app shows the full details under Settings, What your leader sees.",
@@ -100,7 +101,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       heading: "Keeping and deleting your information",
       paragraphs: [
         "We keep your information while you have an account.",
-        "You can delete your account at any time in the app: More, Settings, Delete account. This immediately deletes your account and everything you posted or that is about you, including your messages, prayer requests, check-ins, reflections, attendance, and scores. Attendance you marked for other men as a leader stays in their records without your name.",
+        "You can delete your account at any time in the app: More, Settings, Delete account. This immediately deletes your account and everything you posted or that is about you, including your messages and photos, prayer requests, check-ins, reflections, attendance, and scores. Attendance you marked for other men as a leader stays in their records without your name.",
       ],
     },
     {

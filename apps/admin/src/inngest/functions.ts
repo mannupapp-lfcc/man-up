@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/service";
+import { cleanupChatImages } from "@/lib/chat/cleanup";
 import { syncMinistry } from "@/lib/pco/sync";
 import { scoreMinistry } from "@/lib/scoring/run";
 import { drainOutbox, pruneOutbox } from "@/lib/push/send";
@@ -105,4 +106,22 @@ export const pushSender = inngest.createFunction(
   async ({ step }) => step.run("drain", () => drainOutbox(createServiceClient())),
 );
 
-export const functions = [nightlyPcoSync, nightlyMeetings, weeklyScoring, pushScheduler, pushSender];
+// Chat photos (0023): removes photos whose message is gone and uploads never posted,
+// hourly, one step per ministry. Storage only; nothing leaves Supabase.
+export const chatImageCleanup = inngest.createFunction(
+  { id: "chat-image-cleanup", concurrency: { limit: 1 }, triggers: [{ cron: "15 * * * *" }] },
+  async ({ step }) => {
+    const ministryIds = await step.run("list-ministries", async () => {
+      const { data, error } = await createServiceClient().from("ministries").select("id");
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((r) => r.id);
+    });
+    const results = [];
+    for (const id of ministryIds) {
+      results.push(await step.run(`cleanup-${id}`, () => cleanupChatImages(createServiceClient(), id)));
+    }
+    return results;
+  },
+);
+
+export const functions = [nightlyPcoSync, nightlyMeetings, weeklyScoring, pushScheduler, pushSender, chatImageCleanup];

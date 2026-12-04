@@ -3,10 +3,11 @@ import { ChatRoom } from "@/components/ChatRoom";
 import { Body, Button, Loading, Screen } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useChatMessages, type ChatMessage } from "@/lib/chatMessages";
+import { photoFolder } from "@/lib/chatImages";
 import { useGroup } from "@/lib/group";
 import { supabase } from "@/lib/supabase";
 
-const COLUMNS = "id, profile_id, body, created_at";
+const COLUMNS = "id, profile_id, body, image_path, created_at";
 
 // Group chat: RLS limits reads to current members of this group (minus men he has
 // blocked), and Realtime applies the same policy to live updates.
@@ -30,11 +31,11 @@ export default function Chat() {
 
   const names = new Map(group.roster.map((m) => [m.profileId, m.fullName]));
 
-  async function send(body: string) {
+  async function send(body: string, imagePath: string | null) {
     if (!group || !me || !ministryId) return "Not signed in.";
     const { data, error: err } = await supabase
       .from("group_messages")
-      .insert({ ministry_id: ministryId, group_id: group.groupId, profile_id: me, body })
+      .insert({ ministry_id: ministryId, group_id: group.groupId, profile_id: me, body, image_path: imagePath })
       .select(COLUMNS)
       .single();
     if (err) return err.message;
@@ -53,6 +54,7 @@ export default function Chat() {
       }}
       reactions={{ table: "group_message_reactions", column: "group_id", value: group.groupId }}
       reportType="group_message"
+      photoFolder={photoFolder(ministryId, "group", group.groupId, me)}
       emptyText="No messages yet. Say hello to your brothers."
       placeholder="Message your group"
       draft={draft}

@@ -2,11 +2,12 @@ import { useState } from "react";
 import { ChatRoom } from "@/components/ChatRoom";
 import { Body, Button, Loading, Screen } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { photoFolder } from "@/lib/chatImages";
 import { useChatMessages, type ChatMessage } from "@/lib/chatMessages";
 import { useMinistryPeople } from "@/lib/ministryChat";
 import { supabase } from "@/lib/supabase";
 
-const COLUMNS = "id, profile_id, body, created_at";
+const COLUMNS = "id, profile_id, body, image_path, created_at";
 
 // Leaders chat: every current co-leader, leader, and admin of the ministry (RLS,
 // fn_is_leader), minus men he has blocked. A post pushes the other leaders.
@@ -27,11 +28,11 @@ export default function LeadersChat() {
     );
   if (!me || !ministryId || messages === null) return <Loading />;
 
-  async function send(body: string) {
+  async function send(body: string, imagePath: string | null) {
     if (!me || !ministryId) return "Not signed in.";
     const { data, error: err } = await supabase
       .from("leader_messages")
-      .insert({ ministry_id: ministryId, profile_id: me, body })
+      .insert({ ministry_id: ministryId, profile_id: me, body, image_path: imagePath })
       .select(COLUMNS)
       .single();
     if (err) return err.message;
@@ -47,6 +48,7 @@ export default function LeadersChat() {
       author={(id) => people.get(id)}
       reactions={{ table: "leader_message_reactions", column: "ministry_id", value: ministryId }}
       reportType="leader_message"
+      photoFolder={photoFolder(ministryId, "leaders", ministryId, me)}
       emptyText="No messages yet. Only leaders, co-leaders, and admins see this chat."
       placeholder="Message the leaders"
       draft={draft}

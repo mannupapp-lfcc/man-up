@@ -2,7 +2,7 @@
   "expo": {
     "name": "Man Up",
     "slug": "man-up",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -56,6 +56,15 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }
+        }
+      ],
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Man Up uses your photos so you can share a picture in your group, ministry, or leaders chat.",
+          "cameraPermission": "Man Up uses the camera so you can take a picture to share in chat.",
+          "microphonePermission": false
         }
       ]
     ],

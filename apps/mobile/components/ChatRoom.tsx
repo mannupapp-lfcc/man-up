@@ -1,12 +1,15 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { DbEnum } from "@manup/shared";
+import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
-import { Alert, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardView } from "@/components/KeyboardView";
 import { Linkify } from "@/components/Linkify";
 import { MessageMenu, ReactionRow } from "@/components/Reactions";
 import { openOwnMessageMenu, openSafetyMenu } from "@/components/safety";
-import { useColors } from "@/components/ui";
+import { ChoiceSheet, useColors } from "@/components/ui";
+import { pickPhoto, preparePhoto, uploadPhoto, useSignedPhotos, type PreparedPhoto } from "@/lib/chatImages";
 import type { ChatMessage } from "@/lib/chatMessages";
 import { timeAgo } from "@/lib/pray";
 import { useReactions, type ReactionKind, type ReactionScope } from "@/lib/reactions";
@@ -14,8 +17,9 @@ import { useReactions, type ReactionKind, type ReactionScope } from "@/lib/react
 export type Author = { name: string; isLeader?: boolean };
 
 // One chat room: the message list, long-press menu (react, delete his own, report
-// or block), reactions, and the composer. Each screen supplies where the messages
-// live and how a message is sent; who can read or post is decided by RLS.
+// or block), reactions, and the composer (text and one photo). Each screen supplies
+// where the messages live and how a message is sent; who can read or post, and who
+// can see a photo, is decided by RLS.
 export function ChatRoom<M extends ChatMessage>(props: {
   messages: M[];
   me: string;
@@ -24,12 +28,14 @@ export function ChatRoom<M extends ChatMessage>(props: {
   showLeaderBadge?: boolean;
   reactions: ReactionScope;
   reportType: DbEnum<"report_target">;
+  // Where his photos for this room are uploaded (photoFolder in lib/chatImages).
+  photoFolder: string;
   emptyText: string;
   placeholder: string;
   draft: string;
   onDraftChange: (text: string) => void;
   // Returns an error message, or null once sent (the draft is then cleared).
-  onSend: (body: string) => Promise<string | null>;
+  onSend: (body: string, imagePath: string | null) => Promise<string | null>;
   onDelete: (id: string) => void;
   onBlocked: () => void;
   renderText?: (m: M) => ReactNode;
@@ -40,16 +46,50 @@ export function ChatRoom<M extends ChatMessage>(props: {
   const c = useColors();
   const [sending, setSending] = useState(false);
   const [menuFor, setMenuFor] = useState<M | null>(null);
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const { byMessage, toggle, reload: reloadReactions } = useReactions(props.reactions, messages.map((m) => m.id), me);
-  const canSend = !sending && !!draft.trim();
+  const photoUrl = useSignedPhotos(messages.map((m) => m.image_path).filter((p): p is string => !!p));
+  const canSend = !sending && !preparing && (!!draft.trim() || !!photo);
+
+  async function choose(source: "camera" | "library") {
+    const picked = await pickPhoto(source);
+    if (!picked) return;
+    if (typeof picked === "object") {
+      return Alert.alert("Camera is off", "Allow Man Up to use the camera in your phone's settings.", [
+        { text: "Not now", style: "cancel" },
+        { text: "Open settings", onPress: () => void Linking.openSettings() },
+      ]);
+    }
+    setPreparing(true);
+    try {
+      setPhoto(await preparePhoto(picked));
+    } catch (e) {
+      Alert.alert("Could not use that photo", e instanceof Error ? e.message : "Try another one.");
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   async function send() {
     if (!canSend) return;
     setSending(true);
-    const err = await props.onSend(draft.trim());
+    let imagePath: string | null = null;
+    if (photo) {
+      try {
+        imagePath = await uploadPhoto(props.photoFolder, photo);
+      } catch (e) {
+        setSending(false);
+        return Alert.alert("Photo not sent", e instanceof Error ? e.message : "Check your connection and try again.");
+      }
+    }
+    const err = await props.onSend(draft.trim(), imagePath);
     setSending(false);
     if (err) return Alert.alert("Not sent", err);
     props.onDraftChange("");
+    setPhoto(null);
   }
 
   async function react(m: M, kind: ReactionKind) {
@@ -72,6 +112,9 @@ export function ChatRoom<M extends ChatMessage>(props: {
     });
   }
 
+  // The picker cannot open while the sheet is still closing on iOS.
+  const afterSheet = (fn: () => void) => setTimeout(fn, Platform.OS === "ios" ? 400 : 0);
+
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: c.bg }]} edges={["left", "right"]}>
       <KeyboardView>
@@ -87,6 +130,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
           renderItem={({ item: m }) => {
             const mine = m.profile_id === me;
             const who = author(m.profile_id);
+            const url = m.image_path ? photoUrl(m.image_path) : null;
             return (
               <View style={[styles.item, mine && styles.mine]}>
                 <Pressable
@@ -107,11 +151,28 @@ export function ChatRoom<M extends ChatMessage>(props: {
                       ) : null}
                     </View>
                   ) : null}
-                  {props.renderText ? (
-                    props.renderText(m)
-                  ) : (
-                    <Text style={{ color: c.text, fontSize: 16, lineHeight: 21 }}><Linkify text={m.body} /></Text>
-                  )}
+                  {m.image_path ? (
+                    <Pressable
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel="Photo. Tap to open."
+                      onPress={() => url && setViewing(url)}
+                      onLongPress={() => setMenuFor(m)}
+                      style={[styles.photo, { backgroundColor: c.bg }]}
+                    >
+                      {url ? (
+                        <Image source={{ uri: url, cacheKey: m.image_path }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={150} />
+                      ) : (
+                        <ActivityIndicator color={c.muted} />
+                      )}
+                    </Pressable>
+                  ) : null}
+                  {m.body.trim() ? (
+                    props.renderText ? (
+                      props.renderText(m)
+                    ) : (
+                      <Text style={{ color: c.text, fontSize: 16, lineHeight: 21 }}><Linkify text={m.body} /></Text>
+                    )
+                  ) : null}
                   <Text style={{ color: c.muted, fontSize: 11, alignSelf: "flex-end" }}>{timeAgo(new Date(m.created_at))}</Text>
                 </Pressable>
                 <ReactionRow
@@ -129,21 +190,57 @@ export function ChatRoom<M extends ChatMessage>(props: {
           visible={!!menuFor}
           mine={menuFor?.profile_id === me}
           author={menuFor ? author(menuFor.profile_id)?.name : undefined}
-          preview={menuFor?.body}
+          preview={menuFor ? menuFor.body.trim() || "Photo" : undefined}
           myKinds={new Set((menuFor ? byMessage.get(menuFor.id) ?? [] : []).filter((r) => r.profile_id === me).map((r) => r.reaction))}
           onReact={(kind) => menuFor && void react(menuFor, kind)}
           onDelete={() => menuFor && openOwnMessageMenu(() => props.onDelete(menuFor.id))}
           onReport={() => menuFor && reportOrBlock(menuFor)}
           onClose={() => setMenuFor(null)}
         />
+        <ChoiceSheet
+          visible={choosing}
+          title="Add a photo"
+          choices={[
+            { label: "Take a photo", onPress: () => afterSheet(() => void choose("camera")) },
+            { label: "Choose from library", onPress: () => afterSheet(() => void choose("library")) },
+          ]}
+          onClose={() => setChoosing(false)}
+        />
+        <PhotoViewer url={viewing} onClose={() => setViewing(null)} />
         {props.aboveComposer}
+        {photo || preparing ? (
+          <View style={[styles.attachment, { borderTopColor: c.border, backgroundColor: c.bg }]}>
+            <View style={[styles.thumb, { backgroundColor: c.field, borderColor: c.border }]}>
+              {photo ? <Image source={{ uri: photo.uri }} style={styles.fill} contentFit="cover" /> : <ActivityIndicator color={c.muted} />}
+            </View>
+            <Text style={{ color: c.muted, flex: 1 }}>{preparing ? "Getting the photo ready..." : "Photo ready to send"}</Text>
+            {photo && !sending ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} hitSlop={10}>
+                <Ionicons name="close-circle" size={26} color={c.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.bg }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo"
+            disabled={sending || preparing}
+            onPress={() => {
+              Keyboard.dismiss();
+              setChoosing(true);
+            }}
+            style={[styles.attach, { opacity: sending || preparing ? 0.5 : 1 }]}
+          >
+            <Ionicons name="camera-outline" size={26} color={c.accent} />
+          </Pressable>
           <TextInput
             value={draft}
             onChangeText={props.onDraftChange}
             placeholder={props.placeholder}
             placeholderTextColor={c.muted}
             multiline
+            maxLength={2000}
             accessibilityLabel="Message"
             style={[styles.input, { color: c.text, backgroundColor: c.field, borderColor: c.border }]}
           />
@@ -154,7 +251,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
             onPress={send}
             style={[styles.send, { backgroundColor: c.accent, opacity: canSend ? 1 : 0.5 }]}
           >
-            <Text style={{ color: c.onAccent, fontWeight: "700" }}>Send</Text>
+            {sending ? <ActivityIndicator color={c.onAccent} /> : <Text style={{ color: c.onAccent, fontWeight: "700" }}>Send</Text>}
           </Pressable>
         </View>
       </KeyboardView>
@@ -162,15 +259,32 @@ export function ChatRoom<M extends ChatMessage>(props: {
   );
 }
 
+// Full-screen photo. Tap anywhere (or back) to close.
+function PhotoViewer({ url, onClose }: { url: string | null; onClose: () => void }) {
+  const c = useColors();
+  return (
+    <Modal visible={!!url} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[styles.flex, { backgroundColor: c.bg }]} onPress={onClose} accessibilityLabel="Close photo">
+        {url ? <Image source={{ uri: url }} style={styles.fill} contentFit="contain" /> : null}
+      </Pressable>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  fill: { width: "100%", height: "100%" },
   list: { padding: 12, gap: 8 },
   item: { maxWidth: "85%", gap: 4, alignSelf: "flex-start" },
-  bubble: { borderRadius: 14, padding: 10, gap: 2, alignSelf: "flex-start" },
+  bubble: { borderRadius: 14, padding: 10, gap: 4, alignSelf: "flex-start" },
   mine: { alignSelf: "flex-end" },
   author: { flexDirection: "row", alignItems: "center", gap: 6 },
   badge: { fontSize: 10, fontWeight: "800", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden" },
+  photo: { width: 230, height: 230, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  attachment: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 56, height: 56, borderRadius: 8, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  attach: { height: 44, width: 36, alignItems: "center", justifyContent: "center" },
   input: { flex: 1, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, maxHeight: 120 },
-  send: { borderRadius: 20, paddingHorizontal: 18, height: 44, justifyContent: "center" },
+  send: { borderRadius: 20, paddingHorizontal: 18, height: 44, minWidth: 72, alignItems: "center", justifyContent: "center" },
 });

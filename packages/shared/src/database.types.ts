@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      chat_image_deletions: {
+        Row: {
+          ministry_id: string
+          path: string
+          queued_at: string
+        }
+        Insert: {
+          ministry_id: string
+          path: string
+          queued_at?: string
+        }
+        Update: {
+          ministry_id?: string
+          path?: string
+          queued_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_image_deletions_ministry_id_fkey"
+            columns: ["ministry_id"]
+            referencedRelation: "ministries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_logs: {
         Row: {
           contacted_at: string
@@ -412,6 +437,7 @@ export type Database = {
           created_at: string
           group_id: string
           id: string
+          image_path: string | null
           ministry_id: string
           profile_id: string
         }
@@ -420,6 +446,7 @@ export type Database = {
           created_at?: string
           group_id: string
           id?: string
+          image_path?: string | null
           ministry_id: string
           profile_id: string
         }
@@ -428,6 +455,7 @@ export type Database = {
           created_at?: string
           group_id?: string
           id?: string
+          image_path?: string | null
           ministry_id?: string
           profile_id?: string
         }
@@ -699,6 +727,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          image_path: string | null
           ministry_id: string
           profile_id: string
         }
@@ -706,6 +735,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          image_path?: string | null
           ministry_id: string
           profile_id: string
         }
@@ -713,6 +743,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          image_path?: string | null
           ministry_id?: string
           profile_id?: string
         }
@@ -1260,6 +1291,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          image_path: string | null
           mentions: string[]
           ministry_id: string
           profile_id: string
@@ -1268,6 +1300,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          image_path?: string | null
           mentions?: string[]
           ministry_id: string
           profile_id: string
@@ -1276,6 +1309,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          image_path?: string | null
           mentions?: string[]
           ministry_id?: string
           profile_id?: string
@@ -2225,6 +2259,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      chat_images_to_remove: {
+        Args: { p_limit?: number; p_ministry: string }
+        Returns: {
+          path: string
+        }[]
+      }
       check_invite: {
         Args: { p_code: string }
         Returns: {
@@ -2254,6 +2294,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_can_upload_chat_image: { Args: { p_name: string }; Returns: boolean }
       fn_ensure_membership: {
         Args: {
           p_full_name: string
@@ -2393,11 +2434,17 @@ export type Database = {
         Returns: undefined
       }
       post_ministry_message: {
-        Args: { p_body: string; p_mentions?: string[]; p_ministry: string }
+        Args: {
+          p_body: string
+          p_image_path?: string
+          p_mentions?: string[]
+          p_ministry: string
+        }
         Returns: {
           body: string
           created_at: string
           id: string
+          image_path: string | null
           mentions: string[]
           ministry_id: string
           profile_id: string

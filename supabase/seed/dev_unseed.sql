@@ -65,6 +65,13 @@ begin
     delete from leader_message_reactions where profile_id in (select id from _seed_profiles);
     delete from leader_messages where profile_id in (select id from _seed_profiles);
   end if;
+  if to_regclass('public.chat_image_deletions') is not null then
+    -- 0023: queued removals for photos in seed groups or by seed men. The seed adds
+    -- no photos; this covers any posted by hand while testing.
+    delete from chat_image_deletions
+     where path like any (array(select '%/' || id || '/%' from _seed_groups union all
+                                select '%/' || id || '/%' from _seed_profiles));
+  end if;
   if to_regclass('public.weekly_checkins') is not null then
     -- 0014: check-ins in seed groups or by seed men; pushes and settings of seed men.
     delete from weekly_checkins

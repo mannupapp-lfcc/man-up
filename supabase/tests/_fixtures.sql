@@ -260,5 +260,11 @@ begin
                         select id, %L, 'pray' from leader_messages where ministry_id = %L$q$,
                      tests.u(t, 'admin'), m);
     end if;
+
+    -- Chat photos (0023): one photo waiting for the cleanup job.
+    if to_regclass('public.chat_image_deletions') is not null then
+      execute format($q$insert into chat_image_deletions (path, ministry_id) values (%L, %L)$q$,
+                     m || '/group/' || g1 || '/gone.jpg', m);
+    end if;
   end loop;
 end $$;

@@ -23,9 +23,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   const ids = (t: string) => (reports ?? []).filter((r) => r.target_type === t).map((r) => r.target_id);
   const [{ data: messages }, { data: ministryMessages }, { data: leaderMessages }, { data: requests }, { data: comments }] = await Promise.all([
-    supabase.from("group_messages").select("id, body, profile_id, groups(name)").in("id", ids("group_message")),
-    supabase.from("ministry_messages").select("id, body, profile_id").in("id", ids("ministry_message")),
-    supabase.from("leader_messages").select("id, body, profile_id").in("id", ids("leader_message")),
+    supabase.from("group_messages").select("id, body, image_path, profile_id, groups(name)").in("id", ids("group_message")),
+    supabase.from("ministry_messages").select("id, body, image_path, profile_id").in("id", ids("ministry_message")),
+    supabase.from("leader_messages").select("id, body, image_path, profile_id").in("id", ids("leader_message")),
     supabase.from("prayer_requests").select("id, body, is_anonymous, visibility").in("id", ids("prayer_request")),
     supabase.from("prayer_interactions").select("id, body, profile_id").in("id", ids("prayer_comment")),
   ]);
@@ -40,21 +40,29 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const { data: people } = personIds.length
     ? await supabase.from("profiles").select("id, full_name").in("id", [...new Set(personIds)])
     : { data: [] };
+  // A reported chat photo, signed with the admin's own session: storage RLS (0023)
+  // lets him read it only while he can read its message (the open report).
+  const photoPaths = [...(messages ?? []), ...(ministryMessages ?? []), ...(leaderMessages ?? [])]
+    .map((m) => m.image_path).filter((p): p is string => !!p);
+  const { data: signed } = photoPaths.length
+    ? await supabase.storage.from("chat-images").createSignedUrls(photoPaths, 600)
+    : { data: [] };
+  const photo = (path: string | null) => (path ? signed?.find((s) => s.path === path)?.signedUrl ?? null : null);
   const name = (id: string | null | undefined) => (people ?? []).find((p) => p.id === id)?.full_name ?? "Unknown";
   const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   const content = (r: NonNullable<typeof reports>[number]) => {
     if (r.target_type === "group_message") {
       const m = messages?.find((x) => x.id === r.target_id);
-      return m ? { body: m.body, by: `${name(m.profile_id)}, in ${m.groups?.name ?? "a group"}` } : null;
+      return m ? { body: m.body, photo: photo(m.image_path), by: `${name(m.profile_id)}, in ${m.groups?.name ?? "a group"}` } : null;
     }
     if (r.target_type === "ministry_message") {
       const m = ministryMessages?.find((x) => x.id === r.target_id);
-      return m ? { body: m.body, by: `${name(m.profile_id)}, in ministry chat` } : null;
+      return m ? { body: m.body, photo: photo(m.image_path), by: `${name(m.profile_id)}, in ministry chat` } : null;
     }
     if (r.target_type === "leader_message") {
       const m = leaderMessages?.find((x) => x.id === r.target_id);
-      return m ? { body: m.body, by: `${name(m.profile_id)}, in leaders chat` } : null;
+      return m ? { body: m.body, photo: photo(m.image_path), by: `${name(m.profile_id)}, in leaders chat` } : null;
     }
     if (r.target_type === "prayer_comment") {
       const c = comments?.find((x) => x.id === r.target_id);
@@ -84,7 +92,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 </p>
                 {c ? (
                   <>
-                    <blockquote className="my-3 border-l-4 border-gold pl-3 whitespace-pre-wrap">{c.body}</blockquote>
+                    {"photo" in c && c.photo ? (
+                      // Signed, short-lived URL from a private bucket: next/image cannot optimize it.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.photo} alt="Reported photo" className="my-3 max-h-80 rounded-lg border border-neutral-300 dark:border-navy" />
+                    ) : null}
+                    {c.body ? <blockquote className="my-3 border-l-4 border-gold pl-3 whitespace-pre-wrap">{c.body}</blockquote> : null}
                     <p className="mb-3 text-sm text-neutral-500">{c.by}</p>
                   </>
                 ) : (

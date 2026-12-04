@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 // updates.
 export type ChatTable = "group_messages" | "ministry_messages" | "leader_messages";
 
-export type ChatMessage = { id: string; profile_id: string; body: string; created_at: string };
+export type ChatMessage = { id: string; profile_id: string; body: string; image_path: string | null; created_at: string };
 
 // The latest 50 messages of one room, kept live. `column`/`value` pick the room
 // (group_id for a group chat, ministry_id for the ministry-wide rooms). A DELETE

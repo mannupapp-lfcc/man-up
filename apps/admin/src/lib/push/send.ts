@@ -43,6 +43,9 @@ const isMinistryChat = (kind: Kind) => kind === "ministry_mention" || kind === "
 
 const firstName = (full: string | null | undefined) => (full ?? "").trim().split(/\s+/)[0] || "A brother";
 const clip = (text: string, max = 140) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}...` : text);
+// "Name: text", or "Name sent a photo" for a photo with no text. Never the photo.
+const said = (name: string, body: string, photo: boolean, verb = ":") =>
+  body.trim() ? `${name}${verb} ${clip(body)}` : photo ? `${name} sent a photo.` : `${name}${verb}`;
 
 export type SendSummary = { picked: number; sent: number; noDevice: number; muted: number; skipped: number; failed: number };
 
@@ -72,13 +75,13 @@ export async function drainOutbox(db: Db, limit = 500): Promise<SendSummary> {
     db.from("notification_settings").select("*").in("profile_id", profileIds),
     db.from("ministry_members").select("ministry_id, profile_id, role").in("profile_id", profileIds).in("ministry_id", ministryIds).is("left_at", null),
     groupMsgIds.length
-      ? db.from("group_messages").select("id, ministry_id, body, profiles(full_name), groups(name)").in("id", [...new Set(groupMsgIds)])
+      ? db.from("group_messages").select("id, ministry_id, body, image_path, profiles(full_name), groups(name)").in("id", [...new Set(groupMsgIds)])
       : Promise.resolve({ data: [], error: null }),
     ministryMsgIds.length
-      ? db.from("ministry_messages").select("id, ministry_id, body, profiles(full_name)").in("id", [...new Set(ministryMsgIds)])
+      ? db.from("ministry_messages").select("id, ministry_id, body, image_path, profiles(full_name)").in("id", [...new Set(ministryMsgIds)])
       : Promise.resolve({ data: [], error: null }),
     leaderMsgIds.length
-      ? db.from("leader_messages").select("id, ministry_id, body, profiles(full_name)").in("id", [...new Set(leaderMsgIds)])
+      ? db.from("leader_messages").select("id, ministry_id, body, image_path, profiles(full_name)").in("id", [...new Set(leaderMsgIds)])
       : Promise.resolve({ data: [], error: null }),
   ]);
   for (const r of [tokens, settings, members, groupMsgs, ministryMsgs, leaderMsgs]) if (r.error) throw new Error(r.error.message);
@@ -108,14 +111,14 @@ export async function drainOutbox(db: Db, limit = 500): Promise<SendSummary> {
       const m = r.ref_id ? groupMsg.get(r.ref_id) : undefined;
       if (!m || m.ministry_id !== r.ministry_id) { results.set(r.id, "deleted"); summary.skipped++; continue; }
       title = m.groups?.name ?? "Your group";
-      body = `${firstName(m.profiles?.full_name)}: ${clip(m.body)}`;
+      body = said(firstName(m.profiles?.full_name), m.body, !!m.image_path);
     } else if (isMinistryChat(r.kind)) {
       const m = r.ref_id ? ministryMsg.get(r.ref_id) : undefined;
       if (!m || m.ministry_id !== r.ministry_id) { results.set(r.id, "deleted"); summary.skipped++; continue; }
       title = "Ministry chat";
       body = r.kind === "ministry_mention"
-        ? `${firstName(m.profiles?.full_name)} tagged you: ${clip(m.body)}`
-        : `${firstName(m.profiles?.full_name)}: ${clip(m.body)}`;
+        ? said(firstName(m.profiles?.full_name), m.body, !!m.image_path, " tagged you:")
+        : said(firstName(m.profiles?.full_name), m.body, !!m.image_path);
     } else if (r.kind === "leader_message") {
       // Recipients were current leaders when queued; skip anyone who has since been
       // moved back to member, so the room's text never reaches him.
@@ -123,7 +126,7 @@ export async function drainOutbox(db: Db, limit = 500): Promise<SendSummary> {
       if (!m || m.ministry_id !== r.ministry_id) { results.set(r.id, "deleted"); summary.skipped++; continue; }
       if (!isLeader.has(k)) { results.set(r.id, "not_leader"); summary.skipped++; continue; }
       title = "Leaders chat";
-      body = `${firstName(m.profiles?.full_name)}: ${clip(m.body)}`;
+      body = said(firstName(m.profiles?.full_name), m.body, !!m.image_path);
     }
     if (!title || !body) { results.set(r.id, "empty"); summary.skipped++; continue; }
 
