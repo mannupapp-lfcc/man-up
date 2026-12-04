@@ -7,19 +7,26 @@ import { REACTIONS, type Reaction, type ReactionKind } from "@/lib/reactions";
 
 // The reactions under a message: one chip per kind with its count, gold-outlined when
 // he gave it. Tap to add or take back; long press to see who reacted.
-export function ReactionRow({ reactions, me, names, onToggle, alignEnd }: {
+// How far the chips sit up into the message bubble when `overlap` is on. Give the
+// bubble REACTION_ROOM extra bottom padding while it has reactions, so the chips
+// land on empty space and never cover the text or the time.
+const OVERLAP = 14;
+export const REACTION_ROOM = OVERLAP + 4;
+
+export function ReactionRow({ reactions, me, names, onToggle, alignEnd, overlap }: {
   reactions: Reaction[] | undefined;
   me: string;
   names: (profileId: string) => string | undefined;
   onToggle?: (kind: ReactionKind) => void; // omitted: read only (overseers)
   alignEnd?: boolean;
+  overlap?: boolean; // tuck the chips up onto the bubble's bottom edge
 }) {
   const c = useColors();
   if (!reactions?.length) return null;
   const groups = REACTIONS.map((r) => ({ ...r, rows: reactions.filter((x) => x.reaction === r.kind) })).filter((g) => g.rows.length);
 
   return (
-    <View style={[styles.row, alignEnd && { justifyContent: "flex-end" }]}>
+    <View style={[styles.row, alignEnd && { justifyContent: "flex-end" }, overlap && styles.overlap]}>
       {groups.map((g) => {
         const mine = g.rows.some((r) => r.profile_id === me);
         const who = g.rows.map((r) => (r.profile_id === me ? "You" : names(r.profile_id) ?? "Former member"));
@@ -33,7 +40,12 @@ export function ReactionRow({ reactions, me, names, onToggle, alignEnd }: {
             accessibilityState={{ selected: mine }}
             accessibilityLabel={`${g.label}, ${g.rows.length}${mine ? ", including you" : ""}`}
             accessibilityHint={onToggle ? (mine ? "Tap to take back. Long press to see who." : "Tap to add yours. Long press to see who.") : "Long press to see who."}
-            style={[styles.chip, { backgroundColor: c.field, borderColor: mine ? c.accent : c.border }]}
+            style={[
+              styles.chip,
+              { backgroundColor: c.field, borderColor: mine ? c.accent : c.border },
+              // A dark outline cuts the chip out from the bubble it sits on.
+              overlap && { borderWidth: 2, borderColor: mine ? c.accent : c.bg },
+            ]}
           >
             <Text style={styles.emoji}>{g.emoji}</Text>
             <Text style={{ color: mine ? c.accent : c.muted, fontSize: 13, fontWeight: "700" }}>{g.rows.length}</Text>
@@ -177,6 +189,8 @@ function MenuRow({ icon, label, color, onPress }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: -2 },
+  // The item's 4 px gap plus the overlap; inset so the chips clear the round corners.
+  overlap: { marginTop: -(4 + OVERLAP), paddingHorizontal: 10 },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderRadius: 14, paddingHorizontal: 9, minHeight: 28 },
   emoji: { fontSize: 15 },
   backdrop: { backgroundColor: "rgba(0,0,0,0.65)" },

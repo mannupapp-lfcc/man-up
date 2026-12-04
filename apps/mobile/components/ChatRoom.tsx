@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Keyboard, Linking, Modal, Platform,
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardView } from "@/components/KeyboardView";
 import { Linkify } from "@/components/Linkify";
-import { MessageMenu, ReactionRow } from "@/components/Reactions";
+import { MessageMenu, REACTION_ROOM, ReactionRow } from "@/components/Reactions";
 import { openOwnMessageMenu, openSafetyMenu } from "@/components/safety";
 import { ChoiceSheet, useColors } from "@/components/ui";
 import { pickPhoto, preparePhoto, uploadPhoto, useSignedPhotos, type PreparedPhoto } from "@/lib/chatImages";
@@ -131,6 +131,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
             const mine = m.profile_id === me;
             const who = author(m.profile_id);
             const url = m.image_path ? photoUrl(m.image_path) : null;
+            const reacted = !!byMessage.get(m.id)?.length;
             return (
               <View style={[styles.item, mine && styles.mine]}>
                 <Pressable
@@ -141,6 +142,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
                     styles.bubble,
                     mine ? [styles.mine, { backgroundColor: c.navy }] : { backgroundColor: c.field, borderColor: c.border, borderWidth: 1 },
                     props.highlight?.(m) && { borderColor: c.accent, borderWidth: 1, borderLeftWidth: 4 },
+                    reacted && { paddingBottom: 10 + REACTION_ROOM },
                   ]}
                 >
                   {!mine ? (
@@ -152,19 +154,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
                     </View>
                   ) : null}
                   {m.image_path ? (
-                    <Pressable
-                      accessibilityRole="imagebutton"
-                      accessibilityLabel="Photo. Tap to open."
-                      onPress={() => url && setViewing(url)}
-                      onLongPress={() => setMenuFor(m)}
-                      style={[styles.photo, { backgroundColor: c.bg }]}
-                    >
-                      {url ? (
-                        <Image source={{ uri: url, cacheKey: m.image_path }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={150} />
-                      ) : (
-                        <ActivityIndicator color={c.muted} />
-                      )}
-                    </Pressable>
+                    <ChatPhoto path={m.image_path} url={url} onOpen={setViewing} onLongPress={() => setMenuFor(m)} />
                   ) : null}
                   {m.body.trim() ? (
                     props.renderText ? (
@@ -181,6 +171,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
                   names={(id) => author(id)?.name}
                   onToggle={(kind) => void react(m, kind)}
                   alignEnd={mine}
+                  overlap
                 />
               </View>
             );
@@ -259,8 +250,33 @@ export function ChatRoom<M extends ChatMessage>(props: {
   );
 }
 
+// A photo inside a message bubble. Tap to open it full screen.
+export function ChatPhoto({ path, url, onOpen, onLongPress }: {
+  path: string;
+  url: string | null;
+  onOpen: (url: string) => void;
+  onLongPress?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="imagebutton"
+      accessibilityLabel="Photo. Tap to open."
+      onPress={() => url && onOpen(url)}
+      onLongPress={onLongPress}
+      style={[styles.photo, { backgroundColor: c.bg }]}
+    >
+      {url ? (
+        <Image source={{ uri: url, cacheKey: path }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={150} />
+      ) : (
+        <ActivityIndicator color={c.muted} />
+      )}
+    </Pressable>
+  );
+}
+
 // Full-screen photo. Tap anywhere (or back) to close.
-function PhotoViewer({ url, onClose }: { url: string | null; onClose: () => void }) {
+export function PhotoViewer({ url, onClose }: { url: string | null; onClose: () => void }) {
   const c = useColors();
   return (
     <Modal visible={!!url} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
