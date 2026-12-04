@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Flash, PageTitle, ROLE_LABEL, Submit, daysAgo, inputClass } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
-import { placeMember } from "../groups/actions";
+import { setGroup } from "../groups/actions";
 import { changeRole, setOverseer } from "./actions";
 
 export default async function PeoplePage({ searchParams }: PageProps<"/people">) {
-  const { error, show, q } = await searchParams;
+  const { error, notice, show, q } = await searchParams;
   const query = typeof q === "string" ? q.trim() : "";
   const onlyUnplaced = show === "unplaced";
-  const back = onlyUnplaced ? "/people?show=unplaced" : "/people";
+  const base = onlyUnplaced ? "/people?show=unplaced" : "/people";
+  const back = query ? `${base}${onlyUnplaced ? "&" : "?"}q=${encodeURIComponent(query)}` : base;
   const { supabase, ministryId, userId } = await requireAdmin();
 
   const [{ data: people }, { data: placements }, { data: groups }] = await Promise.all([
@@ -19,12 +20,13 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
       .is("left_at", null),
     supabase
       .from("group_members")
-      .select("profile_id, groups(name)")
+      .select("profile_id, group_id, groups(name)")
       .eq("ministry_id", ministryId)
       .is("left_at", null),
     supabase.from("groups").select("id, name").eq("ministry_id", ministryId).neq("status", "archived").order("name"),
   ]);
-  const groupOf = new Map((placements ?? []).map((p) => [p.profile_id, p.groups?.name ?? null]));
+  const groupOf = new Map((placements ?? []).map((p) => [p.profile_id, { id: p.group_id, name: p.groups?.name ?? "" }]));
+  const groupOptions = groups ?? [];
   const rows = (people ?? [])
     .map((p) => ({ ...p, group: groupOf.get(p.profile_id) ?? null }))
     .filter((p) => !onlyUnplaced || !p.group)
@@ -45,9 +47,9 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
         <label htmlFor="people-search" className="sr-only">Search people by name, email, or phone</label>
         <input id="people-search" name="q" type="search" defaultValue={query} placeholder="Search by name, email, or phone…" className={inputClass} />
         <Submit variant="secondary">Search</Submit>
-        {query ? <Link href={back} className="text-sm underline">Clear</Link> : null}
+        {query ? <Link href={base} className="text-sm underline">Clear</Link> : null}
       </form>
-      <Flash error={error} />
+      <Flash error={error} notice={notice} />
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -69,17 +71,24 @@ export default async function PeoplePage({ searchParams }: PageProps<"/people">)
                   <div className="text-neutral-500">{p.profiles?.phone}</div>
                 </td>
                 <td className="py-2 pr-4">
-                  {p.group ?? (
-                    <form action={placeMember} className="flex gap-2">
-                      <input type="hidden" name="profile_id" value={p.profile_id} />
-                      <input type="hidden" name="back" value={back} />
-                      <select name="group_id" required defaultValue="" className={inputClass}>
-                        <option value="" disabled>Choose a group</option>
-                        {(groups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                      </select>
-                      <Submit variant="secondary">Place</Submit>
-                    </form>
-                  )}
+                  <form action={setGroup} className="flex gap-2">
+                    <input type="hidden" name="profile_id" value={p.profile_id} />
+                    <input type="hidden" name="current_group_id" value={p.group?.id ?? ""} />
+                    <input type="hidden" name="name" value={p.profiles?.full_name ?? "He"} />
+                    <input type="hidden" name="back" value={back} />
+                    <label htmlFor={`group-${p.profile_id}`} className="sr-only">Group for {p.profiles?.full_name}</label>
+                    <select id={`group-${p.profile_id}`} name="group_id" defaultValue={p.group?.id ?? ""} className={inputClass}>
+                      <option value="">{p.group ? "Remove from group" : "Not in a group"}</option>
+                      {p.group && !groupOptions.some((g) => g.id === p.group?.id) ? (
+                        <option value={p.group.id}>{p.group.name} (archived)</option>
+                      ) : null}
+                      {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                    </select>
+                    <Submit variant="secondary">{p.group ? "Save" : "Place"}</Submit>
+                  </form>
+                  {p.group ? (
+                    <Link href={`/groups/${p.group.id}`} className="mt-1 inline-block text-xs text-navy hover:underline dark:text-gold">Open {p.group.name}</Link>
+                  ) : null}
                 </td>
                 <td className="py-2 pr-4">
                   {p.profile_id === userId ? (

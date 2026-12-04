@@ -68,7 +68,35 @@ export async function placeMember(formData: FormData) {
   });
   if (error) fail(back, error.message);
   revalidatePath("/", "layout");
-  redirect(back);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}notice=${encodeURIComponent("Added to the group.")}`);
+}
+
+// People page: put a man in a group, move him to another, or take him out of his
+// group (empty group_id). Moves go through place_member, which closes his old seat.
+export async function setGroup(formData: FormData) {
+  const { supabase, ministryId } = await requireAdmin();
+  const profileId = String(formData.get("profile_id"));
+  const groupId = String(formData.get("group_id") ?? "");
+  const current = String(formData.get("current_group_id") ?? "");
+  const name = String(formData.get("name") ?? "He");
+  const back = String(formData.get("back") ?? "/people");
+  const withNotice = (msg: string) => `${back}${back.includes("?") ? "&" : "?"}notice=${encodeURIComponent(msg)}`;
+  if (groupId === current) redirect(back);
+
+  if (groupId) {
+    const { error } = await supabase.rpc("place_member", { p_group: groupId, p_profile: profileId });
+    if (error) fail(back, error.message);
+  } else {
+    const { error } = await supabase
+      .from("group_members")
+      .update({ left_at: new Date().toISOString(), is_group_leader: false })
+      .eq("ministry_id", ministryId)
+      .eq("profile_id", profileId)
+      .is("left_at", null);
+    if (error) fail(back, error.message);
+  }
+  revalidatePath("/", "layout");
+  redirect(withNotice(groupId ? (current ? `${name} moved.` : `${name} placed.`) : `${name} is no longer in a group.`));
 }
 
 export async function removeFromGroup(formData: FormData) {

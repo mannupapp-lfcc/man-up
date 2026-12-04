@@ -41,6 +41,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     .filter((p) => byProfile.get(p.profile_id)?.group_id !== id)
     .map((p) => ({ ...p, current: byProfile.get(p.profile_id)?.groups?.name ?? null }))
     .sort((a, b) => Number(!!a.current) - Number(!!b.current) || (a.profiles?.full_name ?? "").localeCompare(b.profiles?.full_name ?? ""));
+  const unplacedOthers = others.filter((p) => !p.current);
+  const placedOthers = others.filter((p) => p.current);
 
   return (
     <>
@@ -90,15 +92,21 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       </Section>
 
       <Section title="Add a man">
+        <p className="mb-3 text-sm text-neutral-500">To move or remove men from several groups at once, use the Group column on <Link href="/people" className="text-navy hover:underline dark:text-gold">People</Link>.</p>
         <form action={placeMember} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="group_id" value={id} />
           <select name="profile_id" required className={inputClass} defaultValue="">
             <option value="" disabled>Choose a man</option>
-            {others.map((p) => (
-              <option key={p.profile_id} value={p.profile_id}>
-                {p.profiles?.full_name}{p.current ? ` (moves from ${p.current})` : " (not in a group)"}
-              </option>
-            ))}
+            {unplacedOthers.length ? (
+              <optgroup label="Not in a group">
+                {unplacedOthers.map((p) => <option key={p.profile_id} value={p.profile_id}>{p.profiles?.full_name}</option>)}
+              </optgroup>
+            ) : null}
+            {placedOthers.length ? (
+              <optgroup label="In another group (moves him here)">
+                {placedOthers.map((p) => <option key={p.profile_id} value={p.profile_id}>{p.profiles?.full_name} ({p.current})</option>)}
+              </optgroup>
+            ) : null}
           </select>
           <Submit>Add to group</Submit>
         </form>
