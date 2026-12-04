@@ -648,6 +648,89 @@ export type Database = {
           },
         ]
       }
+      leader_message_reactions: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          ministry_id: string
+          profile_id: string
+          reaction: Database["public"]["Enums"]["message_reaction"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          ministry_id: string
+          profile_id: string
+          reaction: Database["public"]["Enums"]["message_reaction"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          ministry_id?: string
+          profile_id?: string
+          reaction?: Database["public"]["Enums"]["message_reaction"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leader_message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            referencedRelation: "leader_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leader_message_reactions_ministry_id_fkey"
+            columns: ["ministry_id"]
+            referencedRelation: "ministries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leader_message_reactions_profile_id_fkey"
+            columns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leader_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          ministry_id: string
+          profile_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          ministry_id: string
+          profile_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          ministry_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leader_messages_ministry_id_fkey"
+            columns: ["ministry_id"]
+            referencedRelation: "ministries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leader_messages_profile_id_fkey"
+            columns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leader_scores: {
         Row: {
           as_of: string
@@ -1216,6 +1299,7 @@ export type Database = {
         Row: {
           checkin_prompts: boolean
           group_chat: boolean
+          leaders_chat: boolean
           meeting_reminders: boolean
           ministry_chat: boolean
           ministry_id: string
@@ -1227,6 +1311,7 @@ export type Database = {
         Insert: {
           checkin_prompts?: boolean
           group_chat?: boolean
+          leaders_chat?: boolean
           meeting_reminders?: boolean
           ministry_chat?: boolean
           ministry_id: string
@@ -1238,6 +1323,7 @@ export type Database = {
         Update: {
           checkin_prompts?: boolean
           group_chat?: boolean
+          leaders_chat?: boolean
           meeting_reminders?: boolean
           ministry_chat?: boolean
           ministry_id?: string
@@ -2417,6 +2503,7 @@ export type Database = {
         | "ministry_mention"
         | "ministry_post"
         | "ministry_message"
+        | "leader_message"
         | "meeting_reminder"
         | "attendance_prompt"
         | "weekly_questions"
@@ -2428,6 +2515,7 @@ export type Database = {
         | "prayer_request"
         | "prayer_comment"
         | "ministry_message"
+        | "leader_message"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2568,6 +2656,7 @@ export const Constants = {
         "ministry_mention",
         "ministry_post",
         "ministry_message",
+        "leader_message",
         "meeting_reminder",
         "attendance_prompt",
         "weekly_questions",
@@ -2580,6 +2669,7 @@ export const Constants = {
         "prayer_request",
         "prayer_comment",
         "ministry_message",
+        "leader_message",
       ],
     },
   },

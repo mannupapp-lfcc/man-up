@@ -60,6 +60,11 @@ begin
     delete from ministry_message_alerts where profile_id in (select id from _seed_profiles);
     delete from ministry_messages where profile_id in (select id from _seed_profiles);
   end if;
+  if to_regclass('public.leader_messages') is not null then
+    -- 0022: reactions on a seed message go with it (on delete cascade).
+    delete from leader_message_reactions where profile_id in (select id from _seed_profiles);
+    delete from leader_messages where profile_id in (select id from _seed_profiles);
+  end if;
   if to_regclass('public.weekly_checkins') is not null then
     -- 0014: check-ins in seed groups or by seed men; pushes and settings of seed men.
     delete from weekly_checkins

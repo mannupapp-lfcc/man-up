@@ -19,13 +19,24 @@ export default function GroupOverview() {
   const groupId = state.status === "ready" ? state.group?.groupId ?? null : null;
   const { rows: checkins } = useGroupCheckins(groupId, 1);
   const me = auth.status === "ready" ? auth.session.user.id : null;
+  const leadsInMinistry = auth.status === "ready" && auth.membership.role !== "member";
   const ministryChat = (
-    <ActionRow
-      title="Ministry chat"
-      subtitle={`Talk with every man in ${auth.status === "ready" ? auth.membership.ministryName : "the ministry"}.`}
-      icon="megaphone-outline"
-      href="/group/ministry-chat"
-    />
+    <>
+      <ActionRow
+        title="Ministry chat"
+        subtitle={`Talk with every man in ${auth.status === "ready" ? auth.membership.ministryName : "the ministry"}.`}
+        icon="megaphone-outline"
+        href="/group/ministry-chat"
+      />
+      {leadsInMinistry ? (
+        <ActionRow
+          title="Leaders chat"
+          subtitle="Leaders, co-leaders, and admins only."
+          icon="shield-outline"
+          href="/group/leaders-chat"
+        />
+      ) : null}
+    </>
   );
 
   if (state.status === "loading") return <Loading />;

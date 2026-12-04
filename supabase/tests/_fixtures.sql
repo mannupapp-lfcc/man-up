@@ -251,5 +251,14 @@ begin
                         values (%L, %L, date_trunc('week', current_date)::date, 'Group 1 questions', '["G1"]', %L)$q$,
                      m, g1, tests.u(t, 'leader'));
     end if;
+
+    -- Leaders chat (0022): 'colead' posted; 'admin' prayed over it.
+    if to_regclass('public.leader_messages') is not null then
+      execute format($q$insert into leader_messages (ministry_id, profile_id, body)
+                        values (%L, %L, %L)$q$, m, tests.u(t, 'colead'), 'leader message ' || t);
+      execute format($q$insert into leader_message_reactions (message_id, profile_id, reaction)
+                        select id, %L, 'pray' from leader_messages where ministry_id = %L$q$,
+                     tests.u(t, 'admin'), m);
+    end if;
   end loop;
 end $$;

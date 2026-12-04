@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { useAuth } from "@/lib/auth";
 import { GroupProvider, useGroup } from "@/lib/group";
 import { stackScreenOptions } from "@/lib/navigation";
 
@@ -12,13 +13,20 @@ export default function GroupLayout() {
 
 function GroupStack() {
   const { state } = useGroup();
+  const { state: auth } = useAuth();
   const group = state.status === "ready" ? state.group : null;
+  // Ministry-wide, so by role rather than by leading this group: the same rule as
+  // fn_is_leader (co_leader, leader, or admin), which the database enforces.
+  const leadsInMinistry = auth.status === "ready" && auth.membership.role !== "member";
 
   return (
     <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen name="index" options={{ title: "My Group" }} />
       {/* Every man in the ministry, placed in a group or not. */}
       <Stack.Screen name="ministry-chat" options={{ title: "Ministry chat" }} />
+      <Stack.Protected guard={leadsInMinistry}>
+        <Stack.Screen name="leaders-chat" options={{ title: "Leaders chat" }} />
+      </Stack.Protected>
 
       {/* Group sections: only once he is placed in a group. */}
       <Stack.Protected guard={!!group}>

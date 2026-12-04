@@ -13,6 +13,7 @@ const SETTING: Partial<Record<Kind, keyof Settings>> = {
   group_message: "group_chat",
   ministry_post: "ministry_posts",
   ministry_message: "ministry_chat",
+  leader_message: "leaders_chat",
   meeting_reminder: "meeting_reminders",
   weekly_questions: "weekly_questions",
   checkin_prompt: "checkin_prompts",
@@ -29,6 +30,7 @@ function linkFor(kind: Kind, refId: string | null) {
     case "ministry_mention":
     case "ministry_post":
     case "ministry_message": return "/group/ministry-chat";
+    case "leader_message": return "/group/leaders-chat";
     case "meeting_reminder": return "/group/meetings";
     case "attendance_prompt": return refId ? `/group/attendance/${refId}` : "/group/meetings";
     case "weekly_questions": return "/group/questions";
@@ -63,27 +65,33 @@ export async function drainOutbox(db: Db, limit = 500): Promise<SendSummary> {
   const ministryIds = [...new Set(rows.map((r) => r.ministry_id))];
   const groupMsgIds = rows.filter((r) => r.kind === "group_message" && r.ref_id).map((r) => r.ref_id!);
   const ministryMsgIds = rows.filter((r) => isMinistryChat(r.kind) && r.ref_id).map((r) => r.ref_id!);
+  const leaderMsgIds = rows.filter((r) => r.kind === "leader_message" && r.ref_id).map((r) => r.ref_id!);
 
-  const [tokens, settings, members, groupMsgs, ministryMsgs] = await Promise.all([
+  const [tokens, settings, members, groupMsgs, ministryMsgs, leaderMsgs] = await Promise.all([
     db.from("push_tokens").select("profile_id, ministry_id, expo_token").in("profile_id", profileIds),
     db.from("notification_settings").select("*").in("profile_id", profileIds),
-    db.from("ministry_members").select("ministry_id, profile_id").in("profile_id", profileIds).in("ministry_id", ministryIds).is("left_at", null),
+    db.from("ministry_members").select("ministry_id, profile_id, role").in("profile_id", profileIds).in("ministry_id", ministryIds).is("left_at", null),
     groupMsgIds.length
       ? db.from("group_messages").select("id, ministry_id, body, profiles(full_name), groups(name)").in("id", [...new Set(groupMsgIds)])
       : Promise.resolve({ data: [], error: null }),
     ministryMsgIds.length
       ? db.from("ministry_messages").select("id, ministry_id, body, profiles(full_name)").in("id", [...new Set(ministryMsgIds)])
       : Promise.resolve({ data: [], error: null }),
+    leaderMsgIds.length
+      ? db.from("leader_messages").select("id, ministry_id, body, profiles(full_name)").in("id", [...new Set(leaderMsgIds)])
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const r of [tokens, settings, members, groupMsgs, ministryMsgs]) if (r.error) throw new Error(r.error.message);
+  for (const r of [tokens, settings, members, groupMsgs, ministryMsgs, leaderMsgs]) if (r.error) throw new Error(r.error.message);
 
   const key = (ministryId: string, profileId: string) => `${ministryId}:${profileId}`;
   const tokensOf = new Map<string, string[]>();
   for (const t of tokens.data ?? []) tokensOf.set(key(t.ministry_id, t.profile_id), [...(tokensOf.get(key(t.ministry_id, t.profile_id)) ?? []), t.expo_token]);
   const settingsOf = new Map((settings.data ?? []).map((s) => [key(s.ministry_id, s.profile_id), s]));
   const isMember = new Set((members.data ?? []).map((m) => key(m.ministry_id, m.profile_id)));
+  const isLeader = new Set((members.data ?? []).filter((m) => m.role !== "member").map((m) => key(m.ministry_id, m.profile_id)));
   const groupMsg = new Map((groupMsgs.data ?? []).map((m) => [m.id, m]));
   const ministryMsg = new Map((ministryMsgs.data ?? []).map((m) => [m.id, m]));
+  const leaderMsg = new Map((leaderMsgs.data ?? []).map((m) => [m.id, m]));
 
   const results = new Map<string, string>();
   const outgoing: { rowId: string; message: ExpoMessage }[] = [];
@@ -108,6 +116,14 @@ export async function drainOutbox(db: Db, limit = 500): Promise<SendSummary> {
       body = r.kind === "ministry_mention"
         ? `${firstName(m.profiles?.full_name)} tagged you: ${clip(m.body)}`
         : `${firstName(m.profiles?.full_name)}: ${clip(m.body)}`;
+    } else if (r.kind === "leader_message") {
+      // Recipients were current leaders when queued; skip anyone who has since been
+      // moved back to member, so the room's text never reaches him.
+      const m = r.ref_id ? leaderMsg.get(r.ref_id) : undefined;
+      if (!m || m.ministry_id !== r.ministry_id) { results.set(r.id, "deleted"); summary.skipped++; continue; }
+      if (!isLeader.has(k)) { results.set(r.id, "not_leader"); summary.skipped++; continue; }
+      title = "Leaders chat";
+      body = `${firstName(m.profiles?.full_name)}: ${clip(m.body)}`;
     }
     if (!title || !body) { results.set(r.id, "empty"); summary.skipped++; continue; }
 

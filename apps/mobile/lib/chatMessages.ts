@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 // The chat tables. Each one's read policy decides who sees what (current members of
 // that room, minus men he has blocked); Realtime applies the same policy to live
 // updates.
-export type ChatTable = "group_messages" | "ministry_messages";
+export type ChatTable = "group_messages" | "ministry_messages" | "leader_messages";
 
 export type ChatMessage = { id: string; profile_id: string; body: string; created_at: string };
 

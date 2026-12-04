@@ -16,7 +16,8 @@ export const REACTIONS: { kind: ReactionKind; emoji: string; label: string }[] =
 
 export type ReactionScope =
   | { table: "group_message_reactions"; column: "group_id"; value: string | null }
-  | { table: "ministry_message_reactions"; column: "ministry_id"; value: string | null };
+  | { table: "ministry_message_reactions"; column: "ministry_id"; value: string | null }
+  | { table: "leader_message_reactions"; column: "ministry_id"; value: string | null };
 
 const COLUMNS = "id, message_id, profile_id, reaction";
 

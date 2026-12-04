@@ -252,6 +252,12 @@ begin
        array[(select id from _people where n = 17)], now() - interval '2 days' + interval '1 hour'),
     (m, (select id from _people where n = 12), 'Thankful for this crew. Good word Saturday.',                         '{}', now() - interval '20 hours');
 
+  -- ---------- Leaders chat (admins, leaders, co-leaders) ----------
+  insert into leader_messages (ministry_id, profile_id, body, created_at) values
+    (m, (select id from _people where n = 1), 'Leaders, let''s pray over the new men this week. Who has room in his group?', now() - interval '2 days'),
+    (m, (select id from _people where n = 3), 'I can take one more on Thursdays.',                                          now() - interval '2 days' + interval '30 minutes'),
+    (m, (select id from _people where n = 4), 'Marcus is out next Tuesday. I will lead group A.',                          now() - interval '1 day');
+
   -- ---------- Safety: one open report (Nathan's Reports page), one block ----------
   insert into content_reports (ministry_id, reporter_id, target_type, target_id, reason, created_at)
   select m, (select id from _people where n = 11), 'group_message', id, 'Discouraging to the group', now() - interval '18 hours'
