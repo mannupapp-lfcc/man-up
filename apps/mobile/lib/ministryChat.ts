@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth";
+import type { SentPhoto } from "./chatImages";
 import { useChatMessages, type ChatMessage } from "./chatMessages";
 import { supabase } from "./supabase";
 
 export type MinistryMessage = ChatMessage & { mentions: string[] };
 export type Person = { name: string; isLeader: boolean };
 
-const COLUMNS = "id, profile_id, body, image_path, mentions, created_at";
+const COLUMNS = "id, profile_id, body, image_path, image_width, image_height, mentions, created_at";
 
 // Names for the ministry-wide rooms. profiles outside his group are not readable
 // directly, so they come from ministry_people(): current members only, name and
@@ -47,10 +48,10 @@ export function useMinistryChat() {
 
   // Posting goes through post_ministry_message: it keeps only valid tags and queues
   // the alerts (tagged men, or everyone when a leader explicitly uses @everyone).
-  async function send(body: string, mentions: string[], imagePath: string | null) {
+  async function send(body: string, mentions: string[], photo: SentPhoto | null) {
     if (!ministryId) return "Not signed in.";
     const { data, error } = await supabase.rpc("post_ministry_message", {
-      p_ministry: ministryId, p_body: body, p_mentions: mentions, ...(imagePath ? { p_image_path: imagePath } : {}),
+      p_ministry: ministryId, p_body: body, p_mentions: mentions, ...(photo ? { p_image_path: photo.path, p_image_width: photo.width, p_image_height: photo.height } : {}),
     });
     if (error) return error.message;
     chat.add(data);

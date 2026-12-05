@@ -2,12 +2,12 @@ import { useState } from "react";
 import { ChatRoom } from "@/components/ChatRoom";
 import { Body, Button, Loading, Screen } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { photoFolder } from "@/lib/chatImages";
+import { photoColumns, photoFolder, type SentPhoto } from "@/lib/chatImages";
 import { useChatMessages, type ChatMessage } from "@/lib/chatMessages";
 import { useMinistryPeople } from "@/lib/ministryChat";
 import { supabase } from "@/lib/supabase";
 
-const COLUMNS = "id, profile_id, body, image_path, created_at";
+const COLUMNS = "id, profile_id, body, image_path, image_width, image_height, created_at";
 
 // Leaders chat: every current co-leader, leader, and admin of the ministry (RLS,
 // fn_is_leader), minus men he has blocked. A post pushes the other leaders.
@@ -28,11 +28,11 @@ export default function LeadersChat() {
     );
   if (!me || !ministryId || messages === null) return <Loading />;
 
-  async function send(body: string, imagePath: string | null) {
+  async function send(body: string, photo: SentPhoto | null) {
     if (!me || !ministryId) return "Not signed in.";
     const { data, error: err } = await supabase
       .from("leader_messages")
-      .insert({ ministry_id: ministryId, profile_id: me, body, image_path: imagePath })
+      .insert({ ministry_id: ministryId, profile_id: me, body, ...photoColumns(photo) })
       .select(COLUMNS)
       .single();
     if (err) return err.message;

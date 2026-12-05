@@ -6,14 +6,22 @@ import { ChatPhoto, PhotoViewer } from "@/components/ChatRoom";
 import { Linkify } from "@/components/Linkify";
 import { REACTION_ROOM, ReactionRow } from "@/components/Reactions";
 import { useAuth } from "@/lib/auth";
-import { useSignedPhotos } from "@/lib/chatImages";
+import { photoSize, useSignedPhotos } from "@/lib/chatImages";
 import { Loading, useColors } from "@/components/ui";
 import { useOverseenGroup } from "@/lib/oversee";
 import { timeAgo } from "@/lib/pray";
 import { useReactions } from "@/lib/reactions";
 import { supabase } from "@/lib/supabase";
 
-type Message = { id: string; profile_id: string; body: string; image_path: string | null; created_at: string };
+type Message = {
+  id: string;
+  profile_id: string;
+  body: string;
+  image_path: string | null;
+  image_width: number | null;
+  image_height: number | null;
+  created_at: string;
+};
 
 // An overseer reads a group's chat (0020). Read only: there is no composer, and the
 // database refuses a post from anyone not in the group.
@@ -38,7 +46,7 @@ export default function OverseeChat() {
     let live = true;
     void supabase
       .from("group_messages")
-      .select("id, profile_id, body, image_path, created_at")
+      .select("id, profile_id, body, image_path, image_width, image_height, created_at")
       .eq("group_id", groupId)
       .order("created_at", { ascending: false })
       .limit(100)
@@ -75,7 +83,7 @@ export default function OverseeChat() {
           <View style={[styles.bubble, { backgroundColor: c.field, borderColor: c.border },
             !!byMessage.get(m.id)?.length && { paddingBottom: 10 + REACTION_ROOM }]}>
             <Text style={{ color: c.accent, fontWeight: "700", fontSize: 13 }}>{names.get(m.profile_id) ?? "Former member"}</Text>
-            {m.image_path ? <ChatPhoto path={m.image_path} url={photoUrl(m.image_path)} onOpen={setViewing} /> : null}
+            {m.image_path ? <ChatPhoto path={m.image_path} url={photoUrl(m.image_path)} size={photoSize(m.image_width, m.image_height)} onOpen={setViewing} /> : null}
             {m.body.trim() ? <Text style={{ color: c.text, fontSize: 16, lineHeight: 21 }}><Linkify text={m.body} /></Text> : null}
             <Text style={{ color: c.muted, fontSize: 11, alignSelf: "flex-end" }}>{timeAgo(new Date(m.created_at))}</Text>
           </View>

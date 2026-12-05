@@ -4,7 +4,7 @@ import { ChatRoom } from "@/components/ChatRoom";
 import { Linkify } from "@/components/Linkify";
 import { Body, Button, Loading, Screen, useColors } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { photoFolder } from "@/lib/chatImages";
+import { photoFolder, type SentPhoto } from "@/lib/chatImages";
 import { useMinistryChat, type MinistryMessage, type Person } from "@/lib/ministryChat";
 
 // The "@name" he is typing at the end of the draft, if any.
@@ -45,13 +45,13 @@ export default function MinistryChat() {
     setTagged((t) => new Map(t).set(id, name));
   }
 
-  async function onSend(body: string, imagePath: string | null) {
+  async function onSend(body: string, photo: SentPhoto | null) {
     if (/(^|[^\p{L}\p{N}_@])@everyone([^\p{L}\p{N}_]|$)/iu.test(body) && !canMentionEveryone) {
       return "Only admins and leaders can use @everyone.";
     }
     // Keep only tags whose @name is still in the text.
     const mentions = [...tagged].filter(([, name]) => body.includes(`@${name}`)).map(([id]) => id);
-    const err = await send(body, mentions, imagePath);
+    const err = await send(body, mentions, photo);
     if (!err) setTagged(new Map());
     return err;
   }

@@ -3,11 +3,11 @@ import { ChatRoom } from "@/components/ChatRoom";
 import { Body, Button, Loading, Screen } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useChatMessages, type ChatMessage } from "@/lib/chatMessages";
-import { photoFolder } from "@/lib/chatImages";
+import { photoColumns, photoFolder, type SentPhoto } from "@/lib/chatImages";
 import { useGroup } from "@/lib/group";
 import { supabase } from "@/lib/supabase";
 
-const COLUMNS = "id, profile_id, body, image_path, created_at";
+const COLUMNS = "id, profile_id, body, image_path, image_width, image_height, created_at";
 
 // Group chat: RLS limits reads to current members of this group (minus men he has
 // blocked), and Realtime applies the same policy to live updates.
@@ -31,11 +31,11 @@ export default function Chat() {
 
   const names = new Map(group.roster.map((m) => [m.profileId, m.fullName]));
 
-  async function send(body: string, imagePath: string | null) {
+  async function send(body: string, photo: SentPhoto | null) {
     if (!group || !me || !ministryId) return "Not signed in.";
     const { data, error: err } = await supabase
       .from("group_messages")
-      .insert({ ministry_id: ministryId, group_id: group.groupId, profile_id: me, body, image_path: imagePath })
+      .insert({ ministry_id: ministryId, group_id: group.groupId, profile_id: me, body, ...photoColumns(photo) })
       .select(COLUMNS)
       .single();
     if (err) return err.message;

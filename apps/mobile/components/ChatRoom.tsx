@@ -9,7 +9,7 @@ import { Linkify } from "@/components/Linkify";
 import { MessageMenu, REACTION_ROOM, ReactionRow } from "@/components/Reactions";
 import { openOwnMessageMenu, openSafetyMenu } from "@/components/safety";
 import { ChoiceSheet, useColors } from "@/components/ui";
-import { pickPhoto, preparePhoto, uploadPhoto, useSignedPhotos, type PreparedPhoto } from "@/lib/chatImages";
+import { photoSize, pickPhoto, preparePhoto, uploadPhoto, useSignedPhotos, type PreparedPhoto, type SentPhoto } from "@/lib/chatImages";
 import type { ChatMessage } from "@/lib/chatMessages";
 import { timeAgo } from "@/lib/pray";
 import { useReactions, type ReactionKind, type ReactionScope } from "@/lib/reactions";
@@ -35,7 +35,7 @@ export function ChatRoom<M extends ChatMessage>(props: {
   draft: string;
   onDraftChange: (text: string) => void;
   // Returns an error message, or null once sent (the draft is then cleared).
-  onSend: (body: string, imagePath: string | null) => Promise<string | null>;
+  onSend: (body: string, photo: SentPhoto | null) => Promise<string | null>;
   onDelete: (id: string) => void;
   onBlocked: () => void;
   renderText?: (m: M) => ReactNode;
@@ -76,16 +76,16 @@ export function ChatRoom<M extends ChatMessage>(props: {
   async function send() {
     if (!canSend) return;
     setSending(true);
-    let imagePath: string | null = null;
+    let sent: SentPhoto | null = null;
     if (photo) {
       try {
-        imagePath = await uploadPhoto(props.photoFolder, photo);
+        sent = { path: await uploadPhoto(props.photoFolder, photo), width: photo.width, height: photo.height };
       } catch (e) {
         setSending(false);
         return Alert.alert("Photo not sent", e instanceof Error ? e.message : "Check your connection and try again.");
       }
     }
-    const err = await props.onSend(draft.trim(), imagePath);
+    const err = await props.onSend(draft.trim(), sent);
     setSending(false);
     if (err) return Alert.alert("Not sent", err);
     props.onDraftChange("");
@@ -154,7 +154,13 @@ export function ChatRoom<M extends ChatMessage>(props: {
                     </View>
                   ) : null}
                   {m.image_path ? (
-                    <ChatPhoto path={m.image_path} url={url} onOpen={setViewing} onLongPress={() => setMenuFor(m)} />
+                    <ChatPhoto
+                      path={m.image_path}
+                      url={url}
+                      size={photoSize(m.image_width, m.image_height)}
+                      onOpen={setViewing}
+                      onLongPress={() => setMenuFor(m)}
+                    />
                   ) : null}
                   {m.body.trim() ? (
                     props.renderText ? (
@@ -251,9 +257,10 @@ export function ChatRoom<M extends ChatMessage>(props: {
 }
 
 // A photo inside a message bubble. Tap to open it full screen.
-export function ChatPhoto({ path, url, onOpen, onLongPress }: {
+export function ChatPhoto({ path, url, size, onOpen, onLongPress }: {
   path: string;
   url: string | null;
+  size: { width: number; height: number };
   onOpen: (url: string) => void;
   onLongPress?: () => void;
 }) {
@@ -264,7 +271,7 @@ export function ChatPhoto({ path, url, onOpen, onLongPress }: {
       accessibilityLabel="Photo. Tap to open."
       onPress={() => url && onOpen(url)}
       onLongPress={onLongPress}
-      style={[styles.photo, { backgroundColor: c.bg }]}
+      style={[styles.photo, size, { backgroundColor: c.bg }]}
     >
       {url ? (
         <Image source={{ uri: url, cacheKey: path }} style={styles.fill} contentFit="cover" cachePolicy="memory-disk" transition={150} />
@@ -296,7 +303,7 @@ const styles = StyleSheet.create({
   mine: { alignSelf: "flex-end" },
   author: { flexDirection: "row", alignItems: "center", gap: 6 },
   badge: { fontSize: 10, fontWeight: "800", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden" },
-  photo: { width: 230, height: 230, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  photo: { borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   attachment: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   thumb: { width: 56, height: 56, borderRadius: 8, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },

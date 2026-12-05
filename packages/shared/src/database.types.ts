@@ -437,7 +437,9 @@ export type Database = {
           created_at: string
           group_id: string
           id: string
+          image_height: number | null
           image_path: string | null
+          image_width: number | null
           ministry_id: string
           profile_id: string
         }
@@ -446,7 +448,9 @@ export type Database = {
           created_at?: string
           group_id: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           ministry_id: string
           profile_id: string
         }
@@ -455,7 +459,9 @@ export type Database = {
           created_at?: string
           group_id?: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           ministry_id?: string
           profile_id?: string
         }
@@ -727,7 +733,9 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          image_height: number | null
           image_path: string | null
+          image_width: number | null
           ministry_id: string
           profile_id: string
         }
@@ -735,7 +743,9 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           ministry_id: string
           profile_id: string
         }
@@ -743,7 +753,9 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           ministry_id?: string
           profile_id?: string
         }
@@ -1291,7 +1303,9 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          image_height: number | null
           image_path: string | null
+          image_width: number | null
           mentions: string[]
           ministry_id: string
           profile_id: string
@@ -1300,7 +1314,9 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           mentions?: string[]
           ministry_id: string
           profile_id: string
@@ -1309,7 +1325,9 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          image_height?: number | null
           image_path?: string | null
+          image_width?: number | null
           mentions?: string[]
           ministry_id?: string
           profile_id?: string
@@ -2436,7 +2454,9 @@ export type Database = {
       post_ministry_message: {
         Args: {
           p_body: string
+          p_image_height?: number
           p_image_path?: string
+          p_image_width?: number
           p_mentions?: string[]
           p_ministry: string
         }
@@ -2444,7 +2464,9 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          image_height: number | null
           image_path: string | null
+          image_width: number | null
           mentions: string[]
           ministry_id: string
           profile_id: string

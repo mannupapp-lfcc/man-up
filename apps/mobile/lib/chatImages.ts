@@ -21,6 +21,8 @@ const STEPS: { edge: number; quality: number }[] = [
 ];
 
 export type PreparedPhoto = { uri: string; bytes: Uint8Array; width: number; height: number };
+// What a message stores about its photo: where it is and its size in pixels.
+export type SentPhoto = { path: string; width: number; height: number };
 
 // Asks for the camera when needed (the library needs no permission to pick one).
 // Returns the picked photo's local uri, or null if he backed out.
@@ -67,6 +69,22 @@ export async function uploadPhoto(folder: string, photo: PreparedPhoto): Promise
   }
   throw new Error(lastError || "Could not upload the photo.");
 }
+
+// The on-screen size of a photo in a bubble: its own shape, fitted inside
+// MAX_W x MAX_H. Very wide or very tall photos stop at MIN on the short side (and are
+// trimmed a little there). Photos with no stored size show as a square.
+const MAX_W = 240;
+const MAX_H = 300;
+const MIN = 120;
+export function photoSize(width: number | null, height: number | null) {
+  if (!width || !height) return { width: 230, height: 230 };
+  const scale = Math.min(MAX_W / width, MAX_H / height);
+  return { width: Math.round(Math.max(width * scale, MIN)), height: Math.round(Math.max(height * scale, MIN)) };
+}
+
+// The message columns for a photo (or none).
+export const photoColumns = (photo: SentPhoto | null) =>
+  photo ? { image_path: photo.path, image_width: photo.width, image_height: photo.height } : { image_path: null };
 
 // The folder a man uploads into for a room.
 export const photoFolder = (ministryId: string, room: "group" | "ministry" | "leaders", scopeId: string, me: string) =>
